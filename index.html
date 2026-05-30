@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinophony — Interactive Music</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Kinophony</h1>
+      <p class="subtitle">身体で奏でる音楽</p>
+    </header>
+
+    <div id="main-area">
+      <div id="camera-container">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="pose-canvas"></canvas>
+        <div id="camera-overlay">
+          <span id="pose-status">カメラ待機中...</span>
+        </div>
+      </div>
+
+      <div id="mouse-pad" class="hidden">
+        <canvas id="mouse-canvas"></canvas>
+        <p class="mouse-hint">マウスを動かして演奏 / クリックでノート</p>
+      </div>
+    </div>
+
+    <aside id="control-panel">
+      <!-- 入力モード -->
+      <section class="panel-section">
+        <h2>入力モード</h2>
+        <div class="btn-group">
+          <button id="btn-camera" class="mode-btn active">カメラ</button>
+          <button id="btn-mouse" class="mode-btn">マウス</button>
+        </div>
+      </section>
+
+      <!-- スケール -->
+      <section class="panel-section">
+        <h2>スケール</h2>
+        <div class="row">
+          <select id="root-select">
+            <option value="C">C</option>
+            <option value="D">D</option>
+            <option value="E">E</option>
+            <option value="F">F</option>
+            <option value="G">G</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+          </select>
+          <select id="scale-select">
+            <option value="pentatonic">ペンタトニック</option>
+            <option value="major">メジャー</option>
+            <option value="minor">マイナー</option>
+            <option value="blues">ブルース</option>
+            <option value="chromatic">クロマティック</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- BPM -->
+      <section class="panel-section">
+        <h2>BPM <span class="val" id="bpm-val">90</span></h2>
+        <input type="range" id="bpm-slider" min="60" max="180" step="1" value="90" />
+      </section>
+
+      <!-- トラックミキサー -->
+      <section class="panel-section">
+        <h2>トラック</h2>
+        <div id="mixer">
+          <!-- melody -->
+          <div class="track-row">
+            <button class="mute-btn active" data-track="melody">M</button>
+            <span class="track-label">メロディ<small>右手Y</small></span>
+            <input type="range" class="track-vol" data-track="melody" min="-40" max="6" step="1" value="0" />
+            <span class="track-note" id="note-melody">—</span>
+          </div>
+          <!-- bass -->
+          <div class="track-row">
+            <button class="mute-btn active" data-track="bass">M</button>
+            <span class="track-label">ベース<small>左手Y</small></span>
+            <input type="range" class="track-vol" data-track="bass" min="-40" max="6" step="1" value="-2" />
+            <span class="track-note" id="note-bass">—</span>
+          </div>
+          <!-- drums -->
+          <div class="track-row">
+            <button class="mute-btn active" data-track="drums">M</button>
+            <span class="track-label">ドラム<small>BPM同期</small></span>
+            <input type="range" class="track-vol" data-track="drums" min="-40" max="6" step="1" value="0" />
+            <select id="drum-pattern" class="track-select">
+              <option value="basic">Basic</option>
+              <option value="offbeat">Off-beat</option>
+              <option value="halftime">Half-time</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <!-- pad -->
+          <div class="track-row">
+            <button class="mute-btn active" data-track="pad">M</button>
+            <span class="track-label">パッド<small>コード入力</small></span>
+            <input type="range" class="track-vol" data-track="pad" min="-40" max="6" step="1" value="-5" />
+          </div>
+        </div>
+      </section>
+
+      <!-- マスターエフェクト -->
+      <section class="panel-section">
+        <h2>エフェクト</h2>
+        <label>リバーブ <span class="val" id="reverb-val">30%</span>
+          <input type="range" id="reverb-amount" min="0" max="1" step="0.01" value="0.3" />
+        </label>
+        <label>ディレイ <span class="val" id="delay-val">20%</span>
+          <input type="range" id="delay-amount" min="0" max="1" step="0.01" value="0.2" />
+        </label>
+      </section>
+
+      <!-- コード入力 (パッドトラックに送る) -->
+      <section class="panel-section">
+        <h2>コード入力 → パッド</h2>
+        <div class="row">
+          <input type="text" id="chord-input" placeholder="例: Am G F E" />
+          <button id="btn-play-chord">演奏</button>
+        </div>
+      </section>
+
+      <!-- リアルタイム情報 -->
+      <section class="panel-section">
+        <h2>マッピング情報</h2>
+        <div id="mapping-info">
+          <div class="map-item"><span class="map-label">右手 Y → メロディ</span><span class="map-value" id="info-pitch">—</span></div>
+          <div class="map-item"><span class="map-label">右手 X → パン</span><span class="map-value" id="info-pan">—</span></div>
+          <div class="map-item"><span class="map-label">左手 Y → ベース</span><span class="map-value" id="info-bass">—</span></div>
+        </div>
+      </section>
+
+      <section class="panel-section controls-bottom">
+        <button id="btn-start" class="primary-btn">▶ 開始</button>
+        <button id="btn-stop" class="primary-btn danger" disabled>■ 停止</button>
+      </section>
+    </aside>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script type="module" src="music-engine.js"></script>
+  <script type="module" src="pose-detector.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
